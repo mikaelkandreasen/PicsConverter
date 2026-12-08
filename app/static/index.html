@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Konverter</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1c1c1a;--mut:#6a6962;--line:#dcdad1;--acc:#1f6f5c;--acc-ink:#fff;--err:#b3261e;--warn:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#151513;--card:#1f1e1c;--ink:#ecebe6;--mut:#9a9990;--line:#33322e;--acc:#4cb8a0;--acc-ink:#0d1f1a;--err:#f2b8b5;--warn:#e6c06b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 16px 64px}
+h1{font-size:26px;margin:0}
+.sub{color:var(--mut);margin:2px 0 22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+#drop{border:2px dashed var(--line);text-align:center;padding:34px 16px;cursor:pointer;transition:border-color .15s}
+#drop:hover,#drop.over,#drop:focus-visible{border-color:var(--acc);outline:none}
+#drop strong{display:block;font-size:18px}
+#drop span{color:var(--mut);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.field label.t{display:block;font-size:13px;color:var(--mut);margin-bottom:6px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;padding:6px 12px;font:inherit;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);font-weight:600}
+input[type=range]{accent-color:var(--acc);width:100%}
+input[type=text]{font:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--bg);color:var(--ink);min-width:0}
+select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--card);color:var(--ink)}
+.btn,button.btn{font:inherit;cursor:pointer;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 14px;text-decoration:none;display:inline-block}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
+.btn:disabled,.btn[aria-disabled=true]{opacity:.45;cursor:default;pointer-events:none}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.row{display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.det{font-size:13px;color:var(--mut)}
+.tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.03em;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-right:6px;color:var(--ink)}
+.warn{color:var(--warn)}
+.ctl{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.stat{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mut)}
+.bar{flex:1;height:6px;background:var(--bg);border-radius:3px;overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.stat.err{color:var(--err)}
+.x{background:transparent;border:0;color:var(--mut);cursor:pointer;font-size:20px;line-height:1;padding:2px 6px}
+.bottom{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bottom .grow{flex:1}
+#note{color:var(--mut);font-size:13px;margin-top:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Konverter</h1>
+  <p class="sub">Billeder og video. Filtypen registreres automatisk – du vælger, hvad de skal laves om til.</p>
+
+  <div id="drop" class="card" tabindex="0" role="button" aria-label="Vælg filer">
+    <strong>Slip filer her, eller klik for at vælge</strong>
+    <span>HEIC, HEIF, AVIF, PNG, JPG, WebP, TIFF, MOV, MP4, MKV, AVI … – flere ad gangen</span>
+    <div class="det" id="upl" style="margin-top:8px" hidden></div>
+  </div>
+  <input id="file" type="file" multiple hidden>
+
+  <div class="card grid">
+    <div class="field"><label class="t">Billeder konverteres til</label>
+      <div class="seg" id="imgOut"><button data-v="jpg" aria-pressed="true">JPG</button><button data-v="png" aria-pressed="false">PNG</button></div></div>
+    <div class="field"><label class="t">Video konverteres til</label>
+      <div class="seg" id="vidOut"><button data-v="h264" aria-pressed="true">MP4 · H.264</button><button data-v="h265" aria-pressed="false">MP4 · H.265</button></div></div>
+    <div class="field"><label class="t">Metadata (EXIF, GPS, dato …)</label>
+      <div class="seg" id="meta"><button data-v="keep" aria-pressed="true">Bevar</button><button data-v="strip" aria-pressed="false">Fjern</button></div></div>
+    <div class="field"><label class="t" for="q">JPG-kvalitet: <b id="qv">92</b></label>
+      <input id="q" type="range" min="60" max="100" value="92"></div>
+    <div class="field"><label class="t">Videokvalitet</label>
+      <div class="seg" id="vq"><button data-v="high" aria-pressed="false">Høj</button><button data-v="medium" aria-pressed="true">Middel</button><button data-v="small" aria-pressed="false">Lille fil</button></div></div>
+  </div>
+
+  <ul id="list"></ul>
+
+  <div class="card bottom" id="bar" hidden style="margin-top:16px">
+    <button class="btn pri" id="go">Konverter</button>
+    <span class="det" id="sum"></span>
+    <span class="grow"></span>
+    <label class="det" for="zn">Zip-navn</label>
+    <input type="text" id="zn" value="konverteret" size="18" aria-label="Navn på zip-filen">
+    <button class="btn" id="zip" disabled>Hent som zip</button>
+    <button class="btn" id="clear">Ryd</button>
+  </div>
+  <p id="note"></p>
+</main>
+
+<script>
+(function(){
+  var LABEL={jpg:'JPG',png:'PNG',h264:'MP4 · H.264',h265:'MP4 · H.265'};
+  var OUTS={image:['jpg','png'],video:['h264','h265']};
+  var def={image:'jpg',video:'h264'};
+  var set={metadata:'keep',video_quality:'medium'};
+  var rows=[],els={},timer=null;
+  var $=function(s){return document.querySelector(s);};
+  var list=$('#list'),bar=$('#bar'),note=$('#note');
+
+  function store(){try{localStorage.setItem('konverter-ids',JSON.stringify(rows.map(function(r){return r.id;})));}catch(e){}}
+  function human(n){return n>=1048576?(n/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1024))+' kB';}
+
+  // ---------- indstillinger
+  function seg(id,cb){
+    var box=$(id);
+    box.addEventListener('click',function(e){
+      var b=e.target.closest('button');if(!b)return;
+      box.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b);});
+      cb(b.dataset.v);
+    });
+  }
+  seg('#imgOut',function(v){def.image=v;rows.forEach(function(r){if(r.kind==='image'&&r.status!=='working'&&r.status!=='queued'){r.sel=v;upd(r);}});summary();});
+  seg('#vidOut',function(v){def.video=v;rows.forEach(function(r){if(r.kind==='video'&&r.status!=='working'&&r.status!=='queued'){r.sel=v;upd(r);}});summary();});
+  seg('#meta',function(v){set.metadata=v;});
+  seg('#vq',function(v){set.video_quality=v;});
+  $('#q').addEventListener('input',function(){$('#qv').textContent=this.value;});
+
+  // ---------- upload
+  var drop=$('#drop'),input=$('#file');
+  drop.addEventListener('click',function(){input.click();});
+  drop.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click();}});
+  ['dragenter','dragover'].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();drop.classList.add('over');});});
+  ['dragleave','drop'].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();drop.classList.remove('over');});});
+  drop.addEventListener('drop',function(e){upload(e.dataTransfer.files);});
+  input.addEventListener('change',function(){upload(input.files);input.value='';});
+
+  function upload(files){
+    if(!files||!files.length)return;
+    var fd=new FormData();
+    Array.prototype.forEach.call(files,function(f){fd.append('files',f,f.name);});
+    var u=$('#upl');u.hidden=false;u.textContent='Uploader … 0 %';
+    var x=new XMLHttpRequest();
+    x.open('POST','/api/files');
+    x.upload.onprogress=function(e){if(e.lengthComputable)u.textContent='Uploader … '+Math.round(e.loaded/e.total*100)+' %';};
+    x.onload=function(){
+      u.hidden=true;
+      if(x.status!==200){note.textContent='Upload fejlede ('+x.status+').';return;}
+      JSON.parse(x.responseText).forEach(function(r){r.sel=OUTS[r.kind]?def[r.kind]:null;rows.push(r);});
+      store();render();
+    };
+    x.onerror=function(){u.hidden=true;note.textContent='Upload fejlede – kan siden nå serveren?';};
+    u.textContent='Uploader …';
+    x.send(fd);
+  }
+
+  // ---------- rækker
+  function mk(r){
+    var li=document.createElement('li');li.className='row';
+    li.innerHTML='<div><div class="nm"></div><div class="det"></div></div>'+
+      '<div class="ctl"><select aria-label="Output"></select>'+
+      '<a class="btn dl" download>Hent</a><button class="btn again" title="Konverter igen">↻</button>'+
+      '<button class="x" aria-label="Fjern">×</button></div>'+
+      '<div class="stat"><div class="bar"><i></i></div><span class="msg"></span></div>';
+    var sel=li.querySelector('select');
+    (OUTS[r.kind]||[]).forEach(function(o){var op=document.createElement('option');op.value=o;op.textContent=LABEL[o];sel.appendChild(op);});
+    sel.addEventListener('change',function(){r.sel=sel.value;upd(r);summary();});
+    li.querySelector('.again').addEventListener('click',function(){convert([r]);});
+    li.querySelector('.x').addEventListener('click',function(){
+      fetch('/api/files/'+r.id,{method:'DELETE'}).then(function(res){
+        if(res.status===409){note.textContent='Filen konverteres – vent til den er færdig.';return;}
+        rows=rows.filter(function(x){return x!==r;});if(els[r.id]){els[r.id].remove();delete els[r.id];}store();summary();
+      });
+    });
+    return li;
+  }
+  function upd(r){
+    var li=els[r.id];if(!li)return;
+    li.querySelector('.nm').textContent=r.name;
+    var det=li.querySelector('.det');det.textContent='';
+    var tag=document.createElement('span');tag.className='tag';tag.textContent=r.format;det.appendChild(tag);
+    det.appendChild(document.createTextNode([r.detail,human(r.size)].filter(Boolean).join(' · ')));
+    if(r.warn){var w=document.createElement('span');w.className='warn';w.textContent=' – '+r.warn;det.appendChild(w);}
+    if(r.hdr){var h=document.createElement('span');h.className='warn';h.textContent=' · HDR'+(r.sel==='h264'?' (brug H.265 for korrekte farver)':'');det.appendChild(h);}
+    var busy=r.status==='working'||r.status==='queued',done=r.status==='done';
+    var sel=li.querySelector('select');
+    sel.hidden=!OUTS[r.kind];sel.disabled=busy;if(r.sel)sel.value=r.sel;
+    var dl=li.querySelector('.dl');dl.hidden=!done;
+    if(done){dl.href='/api/files/'+r.id+'/download';}
+    li.querySelector('.again').hidden=!(done||r.status==='error');
+    var stat=li.querySelector('.stat'),msg=stat.querySelector('.msg'),bar=stat.querySelector('.bar');
+    stat.classList.toggle('err',r.status==='error'||r.status==='unsupported');
+    stat.hidden=r.status==='uploaded';
+    bar.hidden=!(busy);
+    bar.firstChild.style.width=(r.status==='queued'?0:r.progress||0)+'%';
+    if(r.status==='queued')msg.textContent='I kø …';
+    else if(r.status==='working')msg.textContent=r.kind==='video'?'Konverterer … '+(r.progress||0)+' %':'Konverterer …';
+    else if(done)msg.textContent='Færdig · '+r.out_name+' · '+human(r.out_size);
+    else if(r.status==='error')msg.textContent='Fejl: '+(r.error||'ukendt');
+    else if(r.status==='unsupported')msg.textContent='Ukendt filtype – kan ikke konverteres';
+  }
+  function render(){
+    rows.forEach(function(r){if(!els[r.id]){els[r.id]=mk(r);list.appendChild(els[r.id]);}upd(r);});
+    summary();poll();
+  }
+  function needs(r){
+    if(!OUTS[r.kind]||r.status==='working'||r.status==='queued')return false;
+    return r.status==='uploaded'||r.status==='error'||(r.status==='done'&&r.sel!==r.output);
+  }
+  function summary(){
+    var done=rows.filter(function(r){return r.status==='done';}).length,todo=rows.filter(needs).length;
+    bar.hidden=rows.length===0;
+    $('#go').disabled=todo===0;$('#go').textContent=todo?'Konverter ('+todo+')':'Konverter';
+    $('#zip').disabled=done===0;
+    $('#sum').textContent=done+' af '+rows.length+' færdige';
+  }
+
+  // ---------- konvertering
+  function convert(list_){
+    var items=list_.map(function(r){return {id:r.id,output:r.sel};});
+    if(!items.length)return;
+    fetch('/api/convert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      items:items,quality:+$('#q').value,video_quality:set.video_quality,metadata:set.metadata
+    })}).then(function(res){return res.json();}).then(function(j){
+      list_.forEach(function(r){if(j.started.indexOf(r.id)>=0){r.status='queued';r.progress=0;upd(r);}});
+      summary();poll();
+    }).catch(function(){note.textContent='Kunne ikke starte konverteringen.';});
+  }
+  $('#go').addEventListener('click',function(){convert(rows.filter(needs));});
+
+  function poll(){
+    if(timer)return;
+    if(!rows.some(function(r){return r.status==='working'||r.status==='queued';}))return;
+    timer=setInterval(tick,1000);
+  }
+  function tick(){
+    var ids=rows.map(function(r){return r.id;}).join(',');
+    fetch('/api/files?ids='+ids).then(function(res){return res.json();}).then(function(list_){
+      var seen={};
+      list_.forEach(function(s){
+        seen[s.id]=1;
+        var r=rows.filter(function(x){return x.id===s.id;})[0];
+        if(r){var sel=r.sel;Object.assign(r,s);r.sel=sel;upd(r);}
+      });
+      rows=rows.filter(function(r){if(seen[r.id])return true;if(els[r.id]){els[r.id].remove();delete els[r.id];}return false;});
+      store();summary();
+      if(!rows.some(function(r){return r.status==='working'||r.status==='queued';})){clearInterval(timer);timer=null;}
+    }).catch(function(){});
+  }
+
+  // ---------- zip og ryd
+  $('#zip').addEventListener('click',function(){
+    var f=document.createElement('form');f.method='POST';f.enctype='multipart/form-data';f.action='/api/zip';f.style.display='none';
+    var n=document.createElement('input');n.name='name';n.value=$('#zn').value;f.appendChild(n);
+    rows.filter(function(r){return r.status==='done';}).forEach(function(r){
+      var i=document.createElement('input');i.name='ids';i.value=r.id;f.appendChild(i);});
+    document.body.appendChild(f);f.submit();setTimeout(function(){f.remove();},2000);
+  });
+  $('#clear').addEventListener('click',function(){
+    var keep=[];
+    rows.forEach(function(r){
+      if(r.status==='working'||r.status==='queued'){keep.push(r);return;}
+      fetch('/api/files/'+r.id,{method:'DELETE'});
+      if(els[r.id]){els[r.id].remove();delete els[r.id];}
+    });
+    rows=keep;store();summary();
+  });
+
+  // ---------- start
+  fetch('/api/config').then(function(r){return r.json();}).then(function(c){
+    var t=c.cleanup_hours>0?'Færdige filer slettes automatisk fra serveren efter '+c.cleanup_hours+' timer.':'';
+    if(!c.heif)t+=' Advarsel: HEIC/AVIF-understøttelse (pillow-heif) mangler på serveren.';
+    note.textContent=t;
+  }).catch(function(){});
+  try{
+    var ids=JSON.parse(localStorage.getItem('konverter-ids')||'[]');
+    if(ids.length)fetch('/api/files?ids='+ids.join(',')).then(function(r){return r.json();}).then(function(l){
+      l.forEach(function(r){r.sel=r.output||(OUTS[r.kind]?def[r.kind]:null);rows.push(r);});store();render();
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
