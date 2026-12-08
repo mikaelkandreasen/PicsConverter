@@ -5,6 +5,7 @@ Lille selvhostet service til at konvertere billeder og video i browseren.
 - **Automatisk registrering** af filtype (HEIC, HEIF, AVIF, PNG, JPG, WebP, TIFF, MOV, MP4, MKV, AVI …) – også hvis endelsen er forkert.
 - **Billeder** → JPG eller PNG (kvalitet kan vælges for JPG).
 - **Video** → MP4 H.264 eller MP4 H.265 (HEVC), kvalitet: Høj / Middel / Lille fil. Kun CPU (libx264/libx265).
+- **Zip-upload**: læg en zip med blandede billeder og videoer (også i mapper) – den pakkes ud, hver fil registreres automatisk og konverteres med det valgte output. Filer af ukendt type, krypterede zip-filer og zip i zip springes over.
 - **Metadata**: bevar eller fjern EXIF/GPS/dato (farveprofilen bevares altid).
 - **Zip** med selvvalgt navn. **Auto-oprydning** af færdige filer (standard 24 timer).
 
@@ -22,6 +23,8 @@ Lille selvhostet service til at konvertere billeder og video i browseren.
 | `CLEANUP_HOURS` | `24` | Slet filer efter så mange timer (`0` = aldrig) |
 | `MAX_VIDEO_JOBS` | `1` | Videoer der konverteres samtidig |
 | `MAX_IMAGE_JOBS` | `2` | Billeder der konverteres samtidig |
+| `MAX_ZIP_GB` | `20` | Maks. udpakket størrelse pr. zip |
+| `MAX_ZIP_FILES` | `5000` | Maks. antal filer pr. zip |
 
 Filer ligger i volumen `konverter-data` (upload og resultat) og rydes automatisk. Ingen login – tænkt til LAN. Sæt den ikke direkte på internettet.
 

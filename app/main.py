@@ -28,7 +28,7 @@ FILES: dict[str, dict] = {}
 TASKS: set = set()
 
 PUBLIC_KEYS = (
-    "id", "name", "kind", "format", "detail", "hdr", "warn", "size", "status",
+    "id", "name", "origin", "kind", "format", "detail", "hdr", "warn", "size", "status",
     "progress", "error", "output", "out_name", "out_size",
 )
 
@@ -73,9 +73,86 @@ def _save_upload(fileobj, path: Path) -> None:
         shutil.copyfileobj(fileobj, out, 1024 * 1024)
 
 
+MAX_ZIP_FILES = int(os.environ.get("MAX_ZIP_FILES", "5000"))
+MAX_ZIP_BYTES = int(float(os.environ.get("MAX_ZIP_GB", "20")) * 1024**3)
+JUNK = {".ds_store", "thumbs.db", "desktop.ini"}
+
+
+def _entry_name(info: zipfile.ZipInfo) -> str:
+    """Zip-navne uden UTF-8-flag er cp437 for Python; danske Windows-zips er typisk cp850."""
+    name = info.filename
+    if not info.flag_bits & 0x800:
+        try:
+            raw = name.encode("cp437")
+            try:
+                name = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                name = raw.decode("cp850")
+        except UnicodeEncodeError:
+            pass
+    return name
+
+
+def _expand_zip(zpath: Path) -> tuple[list, int]:
+    """Pak zip ud til én mappe pr. fil under DATA/in. Returnerer ([(fid, sti, visningsnavn)], sprunget_over)."""
+    entries, skipped, total = [], 0, 0
+    with zipfile.ZipFile(zpath) as z:
+        infos = [i for i in z.infolist() if not i.is_dir()]
+        if len(infos) > MAX_ZIP_FILES:
+            raise ValueError(f"for mange filer i zip ({len(infos)} > {MAX_ZIP_FILES})")
+        if sum(i.file_size for i in infos) > MAX_ZIP_BYTES:
+            raise ValueError("zip-filen fylder for meget udpakket")
+        for info in infos:
+            parts = [p for p in _entry_name(info).replace("\\", "/").split("/") if p not in ("", ".", "..")]
+            if not parts or parts[0] == "__MACOSX":
+                continue
+            base = parts[-1]
+            if base.startswith("._") or base.lower() in JUNK:
+                continue
+            if info.flag_bits & 1 or base.lower().endswith(".zip"):
+                skipped += 1  # krypterede og indlejrede zip-filer springes over
+                continue
+            fid = uuid.uuid4().hex[:12]
+            d = DATA / "in" / fid
+            d.mkdir(parents=True)
+            path = d / safe_name(base)
+            try:
+                with z.open(info) as src, path.open("wb") as out:
+                    while chunk := src.read(1024 * 1024):
+                        total += len(chunk)
+                        if total > MAX_ZIP_BYTES:
+                            raise ValueError("zip-filen fylder for meget udpakket")
+                        out.write(chunk)
+            except Exception:
+                shutil.rmtree(d, ignore_errors=True)
+                for e in entries:
+                    shutil.rmtree(DATA / "in" / e[0], ignore_errors=True)
+                raise
+            entries.append((fid, path, "/".join(parts)))
+    return entries, skipped
+
+
+async def _register(fid: str, path: Path, display: str | None = None, drop_unknown: bool = False):
+    info = await asyncio.to_thread(cv.detect, path)
+    if info["kind"] == "unknown" and drop_unknown:
+        shutil.rmtree(path.parent, ignore_errors=True)
+        return None
+    now = time.time()
+    f = {
+        "id": fid, "name": path.name, "origin": display or path.name, "path": str(path),
+        "size": path.stat().st_size, "created": now, "updated": now,
+        "status": "uploaded" if info["kind"] != "unknown" else "unsupported",
+        "progress": 0, "error": None, "output": None,
+        "out_name": None, "out_path": None, "out_size": None,
+        **info,
+    }
+    FILES[fid] = f
+    return f
+
+
 async def upload(request: Request):
     form = await request.form()
-    result = []
+    files, skipped, notes = [], 0, []
     try:
         for up in form.getlist("files"):
             if not getattr(up, "filename", None):
@@ -86,21 +163,28 @@ async def upload(request: Request):
             d.mkdir(parents=True)
             path = d / name
             await asyncio.to_thread(_save_upload, up.file, path)
-            info = await asyncio.to_thread(cv.detect, path)
-            now = time.time()
-            f = {
-                "id": fid, "name": name, "path": str(path), "size": path.stat().st_size,
-                "created": now, "updated": now,
-                "status": "uploaded" if info["kind"] != "unknown" else "unsupported",
-                "progress": 0, "error": None, "output": None,
-                "out_name": None, "out_path": None, "out_size": None,
-                **info,
-            }
-            FILES[fid] = f
-            result.append(public(f))
+
+            if name.lower().endswith(".zip") and zipfile.is_zipfile(path):
+                try:
+                    entries, skip = await asyncio.to_thread(_expand_zip, path)
+                except (ValueError, zipfile.BadZipFile, OSError) as e:
+                    notes.append(f"{name}: {e}")
+                else:
+                    skipped += skip
+                    for efid, epath, display in entries:
+                        f = await _register(efid, epath, display, drop_unknown=True)
+                        if f:
+                            files.append(public(f))
+                        else:
+                            skipped += 1
+                finally:
+                    shutil.rmtree(d, ignore_errors=True)  # selve zip-filen skal ikke blive liggende
+                continue
+
+            files.append(public(await _register(fid, path)))
     finally:
         await form.close()
-    return JSONResponse(result)
+    return JSONResponse({"files": files, "skipped": skipped, "notes": notes})
 
 
 async def list_files(request: Request):

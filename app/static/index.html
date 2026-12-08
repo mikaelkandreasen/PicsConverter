@@ -54,7 +54,7 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 
   <div id="drop" class="card" tabindex="0" role="button" aria-label="Vælg filer">
     <strong>Slip filer her, eller klik for at vælge</strong>
-    <span>HEIC, HEIF, AVIF, PNG, JPG, WebP, TIFF, MOV, MP4, MKV, AVI … – flere ad gangen</span>
+    <span>HEIC, HEIF, AVIF, PNG, JPG, WebP, TIFF, MOV, MP4, MKV, AVI … – eller en <b>zip</b> med blandede billeder og videoer</span>
     <div class="det" id="upl" style="margin-top:8px" hidden></div>
   </div>
   <input id="file" type="file" multiple hidden>
@@ -68,6 +68,8 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
       <div class="seg" id="meta"><button data-v="keep" aria-pressed="true">Bevar</button><button data-v="strip" aria-pressed="false">Fjern</button></div></div>
     <div class="field"><label class="t" for="q">JPG-kvalitet: <b id="qv">92</b></label>
       <input id="q" type="range" min="60" max="100" value="92"></div>
+    <div class="field"><label class="t">Efter upload</label>
+      <label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="auto" checked> Konverter automatisk</label></div>
     <div class="field"><label class="t">Videokvalitet</label>
       <div class="seg" id="vq"><button data-v="high" aria-pressed="false">Høj</button><button data-v="medium" aria-pressed="true">Middel</button><button data-v="small" aria-pressed="false">Lille fil</button></div></div>
   </div>
@@ -115,6 +117,8 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
   $('#q').addEventListener('input',function(){$('#qv').textContent=this.value;});
 
   // ---------- upload
+  try{if(localStorage.getItem('konverter-auto')==='0')$('#auto').checked=false;}catch(e){}
+  $('#auto').addEventListener('change',function(){try{localStorage.setItem('konverter-auto',this.checked?'1':'0');}catch(e){}});
   var drop=$('#drop'),input=$('#file');
   drop.addEventListener('click',function(){input.click();});
   drop.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click();}});
@@ -134,8 +138,14 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
     x.onload=function(){
       u.hidden=true;
       if(x.status!==200){note.textContent='Upload fejlede ('+x.status+').';return;}
-      JSON.parse(x.responseText).forEach(function(r){r.sel=OUTS[r.kind]?def[r.kind]:null;rows.push(r);});
+      var res=JSON.parse(x.responseText),fresh=[];
+      res.files.forEach(function(r){r.sel=OUTS[r.kind]?def[r.kind]:null;rows.push(r);fresh.push(r);});
+      var msg=[];
+      if(res.skipped)msg.push(res.skipped+' fil(er) i zip blev sprunget over (ukendt type, kryptering eller zip i zip).');
+      res.notes.forEach(function(n){msg.push(n);});
+      if(msg.length)note.textContent=msg.join(' ');
       store();render();
+      if($('#auto').checked)convert(fresh.filter(needs));
     };
     x.onerror=function(){u.hidden=true;note.textContent='Upload fejlede – kan siden nå serveren?';};
     u.textContent='Uploader …';
@@ -164,7 +174,7 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
   }
   function upd(r){
     var li=els[r.id];if(!li)return;
-    li.querySelector('.nm').textContent=r.name;
+    li.querySelector('.nm').textContent=r.origin||r.name;li.querySelector('.nm').title=r.origin||r.name;
     var det=li.querySelector('.det');det.textContent='';
     var tag=document.createElement('span');tag.className='tag';tag.textContent=r.format;det.appendChild(tag);
     det.appendChild(document.createTextNode([r.detail,human(r.size)].filter(Boolean).join(' · ')));
