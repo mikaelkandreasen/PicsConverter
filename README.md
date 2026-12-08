@@ -12,6 +12,8 @@ Lille selvhostet service til at konvertere billeder og video i browseren.
 
 **Fra Dockhand (anbefalet):** opret en stack fra Git, peg på dette repo og `docker-compose.yml`. Dockhand bygger imaget fra `Dockerfile`. Åbn derefter `http://<nuc-ip>:8088`. Skift port med miljøvariablen `PORT`.
 
+**Med færdigt image fra GitHub:** `.github/workflows/docker.yml` bygger imaget ved hvert push til `main` og lægger det i GHCR (`ghcr.io/mikaelkandreasen/picsconverter:latest`). Brug så `docker-compose.ghcr.yml` i Dockhand (kræver registry-login med et token med `read:packages`, da pakken er privat).
+
 **Manuelt:** `docker compose up -d --build`
 
 | Miljøvariabel | Standard | Betydning |

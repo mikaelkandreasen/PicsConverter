@@ -1,0 +1,19 @@
+# Bruges kun hvis du vil hente det færdige image fra GitHub (GHCR) i stedet for at bygge i Dockhand.
+# Kræver registry-login i Dockhand: ghcr.io, dit GitHub-brugernavn og et token med read:packages.
+services:
+  konverter:
+    image: ghcr.io/mikaelkandreasen/picsconverter:latest
+    container_name: konverter
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8088}:8080"
+    environment:
+      TZ: Europe/Copenhagen
+      CLEANUP_HOURS: "${CLEANUP_HOURS:-24}"
+      MAX_VIDEO_JOBS: "${MAX_VIDEO_JOBS:-1}"
+      MAX_IMAGE_JOBS: "${MAX_IMAGE_JOBS:-2}"
+    volumes:
+      - konverter-data:/data
+
+volumes:
+  konverter-data:
