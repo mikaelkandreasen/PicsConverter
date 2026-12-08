@@ -10,19 +10,18 @@ Lille selvhostet service til at konvertere billeder og video i browseren.
 
 ## Kør på NUC'en
 
-```bash
-docker compose up -d --build
-```
+**Fra Dockhand (anbefalet):** opret en stack fra Git, peg på dette repo og `docker-compose.yml`. Dockhand bygger imaget fra `Dockerfile`. Åbn derefter `http://<nuc-ip>:8088`. Skift port med miljøvariablen `PORT`.
 
-Åbn `http://<nuc-ip>:8088`. Skift port i `docker-compose.yml` hvis den er optaget.
+**Manuelt:** `docker compose up -d --build`
 
 | Miljøvariabel | Standard | Betydning |
 |---|---|---|
+| `PORT` | `8088` | Port på værten |
 | `CLEANUP_HOURS` | `24` | Slet filer efter så mange timer (`0` = aldrig) |
 | `MAX_VIDEO_JOBS` | `1` | Videoer der konverteres samtidig |
 | `MAX_IMAGE_JOBS` | `2` | Billeder der konverteres samtidig |
 
-Filer ligger i `./data` (upload og resultat) og rydes automatisk. Ingen login – tænkt til LAN. Sæt den ikke direkte på internettet.
+Filer ligger i volumen `konverter-data` (upload og resultat) og rydes automatisk. Ingen login – tænkt til LAN. Sæt den ikke direkte på internettet.
 
 ## Noter
 

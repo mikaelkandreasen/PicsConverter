@@ -1,14 +1,20 @@
+# Kan deployes direkte fra Git i Dockhand (Stacks → Fra Git → compose-fil: docker-compose.yml).
+# Imaget bygges af Dockhand fra Dockerfile i repoet.
 services:
   konverter:
     build: .
+    image: konverter:latest
     container_name: konverter
     restart: unless-stopped
     ports:
-      - "8088:8080"          # åbn http://<nuc-ip>:8088
+      - "${PORT:-8088}:8080"          # åbn http://<nuc-ip>:8088 (skift port med miljøvariablen PORT)
     environment:
       TZ: Europe/Copenhagen
-      CLEANUP_HOURS: "24"    # slet færdige filer efter så mange timer (0 = aldrig)
-      MAX_VIDEO_JOBS: "1"    # videoer konverteres én ad gangen (bruger al CPU)
-      MAX_IMAGE_JOBS: "2"
+      CLEANUP_HOURS: "${CLEANUP_HOURS:-24}"   # slet færdige filer efter så mange timer (0 = aldrig)
+      MAX_VIDEO_JOBS: "${MAX_VIDEO_JOBS:-1}"  # videoer konverteres én ad gangen (bruger al CPU)
+      MAX_IMAGE_JOBS: "${MAX_IMAGE_JOBS:-2}"
     volumes:
-      - ./data:/data
+      - konverter-data:/data
+
+volumes:
+  konverter-data:
