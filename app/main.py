@@ -6,6 +6,7 @@ import re
 import shutil
 import time
 import uuid
+from datetime import datetime
 import zipfile
 from pathlib import Path
 
@@ -183,7 +184,7 @@ async def delete(request: Request):
 
 
 def _zip_name(raw) -> str:
-    name = safe_name(str(raw or ""), "konverteret")
+    name = safe_name(str(raw or ""), datetime.now().strftime("%Y-%m-%d %H.%M"))
     if name.lower().endswith(".zip"):
         name = name[:-4]
     return (name.strip(" .") or "konverteret") + ".zip"

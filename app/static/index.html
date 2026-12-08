@@ -79,7 +79,7 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
     <span class="det" id="sum"></span>
     <span class="grow"></span>
     <label class="det" for="zn">Zip-navn</label>
-    <input type="text" id="zn" value="konverteret" size="18" aria-label="Navn på zip-filen">
+    <input type="text" id="zn" value="" size="18" aria-label="Navn på zip-filen">
     <button class="btn" id="zip" disabled>Hent som zip</button>
     <button class="btn" id="clear">Ryd</button>
   </div>
@@ -237,9 +237,17 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
   }
 
   // ---------- zip og ryd
+  var zn=$('#zn'),znEdited=false;
+  function stamp(){
+    var d=new Date(),p=function(n){return String(n).padStart(2,'0');};
+    return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+'.'+p(d.getMinutes());
+  }
+  function freshName(){if(!znEdited)zn.value=stamp();}
+  zn.addEventListener('input',function(){znEdited=zn.value!=='';});
+  freshName();setInterval(freshName,15000);
   $('#zip').addEventListener('click',function(){
     var f=document.createElement('form');f.method='POST';f.enctype='multipart/form-data';f.action='/api/zip';f.style.display='none';
-    var n=document.createElement('input');n.name='name';n.value=$('#zn').value;f.appendChild(n);
+    freshName();var n=document.createElement('input');n.name='name';n.value=zn.value;f.appendChild(n);
     rows.filter(function(r){return r.status==='done';}).forEach(function(r){
       var i=document.createElement('input');i.name='ids';i.value=r.id;f.appendChild(i);});
     document.body.appendChild(f);f.submit();setTimeout(function(){f.remove();},2000);
